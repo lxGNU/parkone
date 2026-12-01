@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ParkOne - Panel Principal (Dashboard)</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <header>
+        <div class="logo">
+            <span>P1</span> ParkOne
+        </div>
+        <nav>
+            <ul>
+                <li><a href="index.html" class="active">Dashboard</a></li>
+                <li><a href="control.html">Control Parqueadero</a></li>
+                <li><a href="vehiculos.html">Tarifas</a></li>
+                <li><a href="usuarios.html">Usuarios</a></li>
+            </ul>
+        </nav>
+        <div class="user-info">
+            <span id="lblUsuarioActual" style="font-size: 0.9rem; color: var(--text-color);">Cargando...</span>
+            <button onclick="Api.cerrarSesion()">Salir</button>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="actions-bar">
+            <div>
+                <h2>Panel de Monitoreo en Tiempo Real</h2>
+                <p style="color: var(--text-muted); font-size: 0.9rem;">Integración de Módulos Operativos y Financieros</p>
+            </div>
+            <div>
+                <a href="control.html" class="btn">+ Registrar Ingreso</a>
+            </div>
+        </div>
+
+        <div class="dashboard-cards">
+            <div class="card highlight">
+                <h3>Cupos Ocupados</h3>
+                <div class="value" id="cardOcupados">--</div>
+                <small style="color: var(--text-muted);">Vehículos actualmente dentro</small>
+            </div>
+            <div class="card">
+                <h3>Cupos Disponibles</h3>
+                <div class="value" id="cardDisponibles" style="color: var(--secondary-color);">--</div>
+                <small style="color: var(--text-muted);">Capacidad máxima: 50 cupos</small>
+            </div>
+            <div class="card">
+                <h3>Recaudo del Día</h3>
+                <div class="value" id="cardRecaudado" style="color: var(--accent-color);">$ 0</div>
+                <small style="color: var(--text-muted);">Total liquidado</small>
+            </div>
+            <div class="card">
+                <h3>Estado API Backend</h3>
+                <div class="value" id="cardEstadoApi" style="font-size: 1.3rem; color: var(--secondary-color);">Conectado</div>
+                <small style="color: var(--text-muted);">Servidor Express Activo</small>
+            </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 2rem;">
+            <h3>Vehículos dentro del Parqueadero (Vista Rápida)</h3>
+            <div style="overflow-x: auto; margin-top: 1rem;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Ticket</th>
+                            <th>Placa</th>
+                            <th>Tipo</th>
+                            <th>Hora Ingreso</th>
+                            <th>Tiempo Actual</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaVehiculosDentro">
+                        <tr><td colspan="6" style="text-align: center; color: var(--text-muted);">Cargando registros...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <p>ParkOne &copy; 2026 - SENA Regional Cauca | Brandon Yair Galvis Diaz - Ficha 3336118</p>
+    </footer>
+
+    <script src="js/api.js"></script>
+    <script>
+        verificarAutenticacion();
+
+        async function cargarDashboard() {
+            // Cargar estadisticas
+            const respStats = await Api.obtenerEstadisticas();
+            if (respStats.ok && respStats.data.ok) {
+                const s = respStats.data.estadisticas;
+                document.getElementById('cardOcupados').textContent = s.cuposOcupados;
+                document.getElementById('cardDisponibles').textContent = s.cuposLibres;
+                document.getElementById('cardRecaudado').textContent = `$ ${s.totalRecaudado.toLocaleString('es-CO')}`;
+                document.getElementById('cardEstadoApi').textContent = 'Online (200 OK)';
+            } else {
+                document.getElementById('cardEstadoApi').textContent = 'Modo LocalStorage';
+                document.getElementById('cardEstadoApi').style.color = 'var(--accent-color)';
+            }
+
+            // Cargar vehiculos activos
+            const respV = await Api.listarVehiculos('Dentro');
+            const tbody = document.getElementById('tablaVehiculosDentro');
+            tbody.innerHTML = '';
+
+            const lista = (respV.ok && respV.data.vehiculos) ? respV.data.vehiculos : [];
+
+            if (lista.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color: var(--text-muted);">No hay vehículos registrados dentro en este momento.</td></tr>';
+                return;
+            }
+
+            const ahora = new Date();
+            lista.forEach(v => {
+                const ingreso = new Date(v.fechaIngreso);
+                const minutos = Math.max(1, Math.round((ahora - ingreso) / 60000));
+                const tiempoStr = minutos < 60 ? `${minutos} min` : `${Math.floor(minutos/60)}h ${minutos%60}m`;
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><strong>${v.numeroTicket || 'TK-000'}</strong></td>
+                    <td><span class="badge badge-warning">${v.placa}</span></td>
+                    <td style="text-transform: capitalize;">${v.tipo}</td>
+                    <td>${ingreso.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
+                    <td>${tiempoStr}</td>
+                    <td>
+                        <a href="control.html?liquidar=${v.placa}" class="btn btn-sm btn-danger">Liquidar Cobro</a>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        cargarDashboard();
+        // Refresco automatico cada 30 segundos
+        setInterval(cargarDashboard, 30000);
+    </script>
+</body>
+</html>

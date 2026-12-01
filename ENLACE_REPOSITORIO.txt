@@ -1,0 +1,22 @@
+EVIDENCIA GA8-220501096-AA1-EV01
+Desarrollar software a partir de la integración de sus módulos componentes
+
+Aprendiz: Brandon Yair Galvis Diaz
+Programa: Tecnólogo en Análisis y Desarrollo de Software (ADSO)
+Ficha: 3336118
+
+Enlace del repositorio en GitHub:
+https://github.com/lxGNU/parkone
+
+Rama principal:
+https://github.com/lxGNU/parkone/tree/main
+
+Credenciales de prueba:
+- Administrador: brandon / 123456
+- Operador: operador / operador2026
+
+Ejecución local:
+1. npm install
+2. npm start
+3. Abrir http://localhost:3005
+4. Pruebas unitarias: npm test

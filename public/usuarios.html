@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ParkOne - Gestión de Usuarios y Personal</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .split-layout {
+            display: grid;
+            grid-template-columns: 360px 1fr;
+            gap: 20px;
+        }
+        @media (max-width: 850px) {
+            .split-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo">
+            <span>P1</span> ParkOne
+        </div>
+        <nav>
+            <ul>
+                <li><a href="index.html">Dashboard</a></li>
+                <li><a href="control.html">Control Parqueadero</a></li>
+                <li><a href="vehiculos.html">Tarifas</a></li>
+                <li><a href="usuarios.html" class="active">Usuarios</a></li>
+            </ul>
+        </nav>
+        <div class="user-info">
+            <span id="lblUsuarioActual">Usuario</span>
+            <button onclick="Api.cerrarSesion()">Salir</button>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="actions-bar">
+            <div>
+                <h2>Administración de Usuarios y Roles</h2>
+                <p style="color: var(--text-muted); font-size: 0.9rem;">Registro de nuevos operarios y asignación de permisos de acceso</p>
+            </div>
+        </div>
+
+        <div class="split-layout">
+            <!-- Formulario de Registro de Usuario -->
+            <div class="card" style="height: fit-content;">
+                <h3>Registrar Nuevo Colaborador</h3>
+                <form id="formUsuario" style="margin-top: 1rem;">
+                    <div class="form-group">
+                        <label for="doc">Cédula o Documento *</label>
+                        <input type="text" id="doc" required placeholder="Ej: 1061723849">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="nombre">Nombre Completo *</label>
+                        <input type="text" id="nombre" required placeholder="Ej: Brandon Galvis">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="nomuser">Usuario de Acceso *</label>
+                        <input type="text" id="nomuser" required placeholder="Ej: bgalvis">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="pass">Contraseña Inicial *</label>
+                        <input type="password" id="pass" required placeholder="Minimo 6 caracteres">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="rol">Rol Asignado *</label>
+                        <select id="rol" required>
+                            <option value="Operador">Operador (Entradas, salidas y cobro)</option>
+                            <option value="Administrador">Administrador (Acceso total)</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="btn" style="width: 100%;">
+                        Guardar Usuario
+                    </button>
+                </form>
+            </div>
+
+            <!-- Tabla de Usuarios Registrados -->
+            <div class="card">
+                <h3>Colaboradores en el Sistema</h3>
+                <div style="overflow-x: auto; margin-top: 1rem;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Cédula</th>
+                                <th>Nombre</th>
+                                <th>Usuario</th>
+                                <th>Rol</th>
+                                <th>Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tablaUsuarios">
+                            <tr><td colspan="5" style="text-align: center;">Cargando usuarios...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <p>ParkOne &copy; 2026 - SENA Regional Cauca | Brandon Yair Galvis Diaz</p>
+    </footer>
+
+    <script src="js/api.js"></script>
+    <script>
+        verificarAutenticacion();
+
+        async function cargarUsuarios() {
+            const resp = await Api.listarUsuarios();
+            const tbody = document.getElementById('tablaUsuarios');
+            tbody.innerHTML = '';
+
+            const lista = (resp.ok && resp.data.usuarios) ? resp.data.usuarios : [];
+
+            if (lista.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">No hay usuarios cargados.</td></tr>';
+                return;
+            }
+
+            lista.forEach(u => {
+                const tr = document.createElement('tr');
+                const esAdmin = u.rol === 'Administrador';
+                tr.innerHTML = `
+                    <td>${u.documento || 'S/D'}</td>
+                    <td><strong>${u.nombreCompleto || u.nomuser}</strong></td>
+                    <td><code>${u.nomuser}</code></td>
+                    <td>
+                        <span class="badge ${esAdmin ? 'badge-danger' : 'badge-warning'}">${u.rol || 'Operador'}</span>
+                    </td>
+                    <td><span class="badge badge-success">${u.estado || 'Activo'}</span></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        document.getElementById('formUsuario').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const documento = document.getElementById('doc').value.trim();
+            const nombreCompleto = document.getElementById('nombre').value.trim();
+            const nomuser = document.getElementById('nomuser').value.trim();
+            const password = document.getElementById('pass').value.trim();
+            const rol = document.getElementById('rol').value;
+
+            const resp = await Api.registro({ documento, nombreCompleto, nomuser, password, rol });
+
+            if (resp.ok && resp.data.ok) {
+                alert(resp.data.mensaje);
+                document.getElementById('formUsuario').reset();
+                cargarUsuarios();
+            } else {
+                alert((resp.data && resp.data.mensaje) || 'Error al registrar usuario');
+            }
+        });
+
+        cargarUsuarios();
+    </script>
+</body>
+</html>

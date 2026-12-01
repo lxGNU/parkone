@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ParkOne - Inicio de Sesion</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .login-wrapper {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 80vh;
+        }
+        .login-box {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            padding: 2.5rem;
+            border-radius: 8px;
+            width: 100%;
+            max-width: 420px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+        }
+        .login-header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+        .login-header h2 {
+            color: var(--secondary-color);
+            margin-top: 10px;
+        }
+        .alert {
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            font-size: 0.9rem;
+            display: none;
+        }
+        .alert-error {
+            background-color: rgba(239, 68, 68, 0.2);
+            color: var(--danger-color);
+            border: 1px solid var(--danger-color);
+        }
+        .alert-success {
+            background-color: rgba(57, 169, 0, 0.2);
+            color: var(--secondary-color);
+            border: 1px solid var(--secondary-color);
+        }
+        .demo-box {
+            background-color: rgba(255,255,255,0.03);
+            border: 1px dashed var(--border-color);
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 1.5rem;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo">
+            <span>P1</span> ParkOne Web & API
+        </div>
+        <div>
+            <span style="color: var(--text-muted); font-size: 0.85rem;">SENA ADSO - Ficha 3336118</span>
+        </div>
+    </header>
+
+    <div class="container login-wrapper">
+        <div class="login-box">
+            <div class="login-header">
+                <div class="logo" style="justify-content: center;">
+                    <span style="font-size: 2.2rem;">P1</span> 
+                    <span style="font-size: 1.8rem; color: #fff;">ParkOne</span>
+                </div>
+                <h2>Control de Acceso</h2>
+                <p style="color: var(--text-muted); font-size: 0.85rem;">Ingreso de personal administrativo y operativo</p>
+            </div>
+
+            <div id="alerta" class="alert"></div>
+
+            <form id="formLogin">
+                <div class="form-group">
+                    <label for="nomuser">Usuario o Documento</label>
+                    <input type="text" id="nomuser" required placeholder="Ej: brandon o 1061723849" value="brandon">
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Contraseña</label>
+                    <input type="password" id="password" required placeholder="Ingrese su clave" value="123456">
+                </div>
+
+                <button type="submit" class="btn" style="width: 100%; padding: 12px; margin-top: 10px;">
+                    Ingresar al Sistema
+                </button>
+            </form>
+
+            <div class="demo-box">
+                <strong>Credenciales de prueba:</strong><br>
+                • Admin: <code>brandon</code> / <code>123456</code><br>
+                • Operador: <code>operador</code> / <code>operador2026</code>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <p>ParkOne &copy; 2026 - SENA Regional Cauca | Brandon Yair Galvis Diaz</p>
+    </footer>
+
+    <script src="js/api.js"></script>
+    <script>
+        const form = document.getElementById('formLogin');
+        const alerta = document.getElementById('alerta');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const nomuser = document.getElementById('nomuser').value.trim();
+            const password = document.getElementById('password').value.trim();
+
+            alerta.style.display = 'none';
+
+            // Peticion al Backend
+            const resp = await Api.login(nomuser, password);
+
+            if (resp.ok && resp.data.ok) {
+                alerta.className = 'alert alert-success';
+                alerta.textContent = resp.data.mensaje || 'Autenticación satisfactoria';
+                alerta.style.display = 'block';
+
+                Api.setToken(resp.data.token);
+                Api.setUsuario(resp.data.usuario);
+
+                setTimeout(() => {
+                    window.location.href = 'index.html';
+                }, 1000);
+            } else {
+                alerta.className = 'alert alert-error';
+                alerta.textContent = (resp.data && resp.data.mensaje) || 'Error en la autenticación';
+                alerta.style.display = 'block';
+            }
+        });
+    </script>
+</body>
+</html>

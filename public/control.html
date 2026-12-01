@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ParkOne - Control Operativo de Parqueadero</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .split-layout {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 20px;
+        }
+        @media (max-width: 850px) {
+            .split-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo">
+            <span>P1</span> ParkOne
+        </div>
+        <nav>
+            <ul>
+                <li><a href="index.html">Dashboard</a></li>
+                <li><a href="control.html" class="active">Control Parqueadero</a></li>
+                <li><a href="vehiculos.html">Tarifas</a></li>
+                <li><a href="usuarios.html">Usuarios</a></li>
+            </ul>
+        </nav>
+        <div class="user-info">
+            <span id="lblUsuarioActual">Usuario</span>
+            <button onclick="Api.cerrarSesion()">Salir</button>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="actions-bar">
+            <h2>Módulo de Entradas, Salidas y Cobro</h2>
+            <div class="search-box">
+                <input type="text" id="filtroPlaca" placeholder="Buscar por placa..." onkeyup="filtrarTabla()">
+            </div>
+        </div>
+
+        <div class="split-layout">
+            <!-- Formulario de Ingreso -->
+            <div class="card" style="height: fit-content;">
+                <h3>Registrar Entrada</h3>
+                <form id="formIngreso" style="margin-top: 1rem;">
+                    <div class="form-group">
+                        <label for="placa">Placa del Vehículo *</label>
+                        <input type="text" id="placa" required placeholder="Ej: ABC-123" style="text-transform: uppercase; font-weight: bold; letter-spacing: 2px;">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="tipo">Tipo de Vehículo *</label>
+                        <select id="tipo" required>
+                            <option value="carro">Automóvil / Carro ($3.500/h)</option>
+                            <option value="moto">Motocicleta ($1.800/h)</option>
+                            <option value="camioneta">Camioneta / SUV ($4.500/h)</option>
+                            <option value="bicicleta">Bicicleta ($800/h)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="propietario">Nombre del Conductor</label>
+                        <input type="text" id="propietario" placeholder="Opcional">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="telefono">Teléfono</label>
+                        <input type="text" id="telefono" placeholder="Opcional">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="observaciones">Observaciones / Estado del vehículo</label>
+                        <input type="text" id="observaciones" placeholder="Rayones, cascos, etc.">
+                    </div>
+
+                    <button type="submit" class="btn" style="width: 100%;">
+                        Generar Ticket de Ingreso
+                    </button>
+                </form>
+            </div>
+
+            <!-- Tabla de Vehiculos Activos -->
+            <div class="card">
+                <h3>Vehículos en Parqueadero</h3>
+                <div style="overflow-x: auto; margin-top: 1rem;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Ticket</th>
+                                <th>Placa</th>
+                                <th>Tipo</th>
+                                <th>Fecha / Hora</th>
+                                <th>Observaciones</th>
+                                <th>Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cuerpoTablaVehiculos">
+                            <tr><td colspan="6" style="text-align: center;">Cargando...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Liquidacion y Factura / Ticket -->
+    <div id="modalLiquidacion" class="modal-overlay">
+        <div class="modal-content">
+            <h3 style="color: var(--secondary-color); margin-bottom: 10px;">Liquidación de Salida</h3>
+            <div id="ticketImprimible" class="ticket-box">
+                <!-- Se llena dinamicamente -->
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                <button class="btn btn-secondary" onclick="imprimirTicket()">Imprimir Ticket</button>
+                <button class="btn btn-danger" onclick="cerrarModal()">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <p>ParkOne &copy; 2026 - SENA Regional Cauca | Brandon Yair Galvis Diaz</p>
+    </footer>
+
+    <script src="js/api.js"></script>
+    <script>
+        verificarAutenticacion();
+
+        let listaActual = [];
+
+        async function cargarVehiculos() {
+            const resp = await Api.listarVehiculos('Dentro');
+            const tbody = document.getElementById('cuerpoTablaVehiculos');
+            tbody.innerHTML = '';
+
+            listaActual = (resp.ok && resp.data.vehiculos) ? resp.data.vehiculos : [];
+
+            if (listaActual.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color: var(--text-muted);">No hay vehículos adentro actualmente.</td></tr>';
+                return;
+            }
+
+            listaActual.forEach(v => {
+                const tr = document.createElement('tr');
+                const fechaStr = new Date(v.fechaIngreso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                tr.innerHTML = `
+                    <td><strong>${v.numeroTicket}</strong></td>
+                    <td><span class="badge badge-warning">${v.placa}</span></td>
+                    <td style="text-transform: capitalize;">${v.tipo}</td>
+                    <td>${fechaStr}</td>
+                    <td>${v.observaciones || 'Sin novedad'}</td>
+                    <td>
+                        <button class="btn btn-sm btn-danger" onclick="liquidar('${v.placa}')">Cobrar y Salir</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Formulario Ingreso
+        document.getElementById('formIngreso').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const placa = document.getElementById('placa').value.trim().toUpperCase();
+            const tipo = document.getElementById('tipo').value;
+            const propietario = document.getElementById('propietario').value.trim();
+            const telefono = document.getElementById('telefono').value.trim();
+            const observaciones = document.getElementById('observaciones').value.trim();
+
+            const resp = await Api.registrarIngreso({ placa, tipo, propietario, telefono, observaciones });
+
+            if (resp.ok && resp.data.ok) {
+                alert(resp.data.mensaje);
+                document.getElementById('formIngreso').reset();
+                cargarVehiculos();
+            } else {
+                alert((resp.data && resp.data.mensaje) || 'Error al registrar el ingreso.');
+            }
+        });
+
+        // Liquidacion
+        async function liquidar(placa) {
+            if (!confirm(`¿Desea liquidar la salida del vehículo ${placa}?`)) return;
+
+            const resp = await Api.liquidarSalida(placa);
+            if (resp.ok && resp.data.ok) {
+                const liq = resp.data.liquidacion;
+                mostrarTicket(liq);
+                cargarVehiculos();
+            } else {
+                alert((resp.data && resp.data.mensaje) || 'Error al liquidar la salida');
+            }
+        }
+
+        function mostrarTicket(liq) {
+            const box = document.getElementById('ticketImprimible');
+            const fechaIn = new Date(liq.fechaIngreso).toLocaleString();
+            const fechaOut = new Date(liq.fechaSalida).toLocaleString();
+
+            box.innerHTML = `
+                <div style="text-align: center; border-bottom: 1px dashed #444; padding-bottom: 8px; margin-bottom: 8px;">
+                    <h3 style="margin:0;">PARKONE PARQUEADERO</h3>
+                    <small>NIT: 900.123.456-7 - Popayán, Cauca</small><br>
+                    <strong>TICKET: ${liq.ticket}</strong>
+                </div>
+                <div>
+                    <strong>PLACA:</strong> ${liq.placa}<br>
+                    <strong>TIPO:</strong> ${liq.tipo.toUpperCase()}<br>
+                    <strong>INGRESO:</strong> ${fechaIn}<br>
+                    <strong>SALIDA:</strong> ${fechaOut}<br>
+                    <strong>TIEMPO TOTAL:</strong> ${liq.minutos} minutos<br>
+                    <strong>HORAS FACTURADAS:</strong> ${liq.horasCobradas} h<br>
+                    <strong>TARIFA POR HORA:</strong> $${liq.tarifaHora.toLocaleString('es-CO')}<br>
+                    <hr style="margin: 8px 0; border: none; border-top: 1px dashed #999;">
+                    <div style="font-size: 1.2rem; font-weight: bold; text-align: right;">
+                        TOTAL PAGADO: $${liq.valorTotal.toLocaleString('es-CO')}
+                    </div>
+                    ${liq.cortesia ? '<div style="color: green; text-align: center; font-weight: bold;">(APLICA CORTESIA 10 MIN)</div>' : ''}
+                </div>
+                <div style="text-align: center; margin-top: 10px; font-size: 0.8rem;">
+                    ¡Gracias por su visita!<br>
+                    Software Desarrollado por Aprendiz SENA ADSO
+                </div>
+            `;
+
+            document.getElementById('modalLiquidacion').style.display = 'flex';
+        }
+
+        function cerrarModal() {
+            document.getElementById('modalLiquidacion').style.display = 'none';
+        }
+
+        function imprimirTicket() {
+            window.print();
+        }
+
+        function filtrarTabla() {
+            const query = document.getElementById('filtroPlaca').value.toUpperCase();
+            const filas = document.querySelectorAll('#cuerpoTablaVehiculos tr');
+            filas.forEach(f => {
+                f.style.display = f.textContent.toUpperCase().includes(query) ? '' : 'none';
+            });
+        }
+
+        // Revisar si viene parametro por URL
+        const params = new URLSearchParams(window.location.search);
+        const paramLiquidar = params.get('liquidar');
+        if (paramLiquidar) {
+            setTimeout(() => {
+                liquidar(paramLiquidar);
+            }, 500);
+        }
+
+        cargarVehiculos();
+    </script>
+</body>
+</html>

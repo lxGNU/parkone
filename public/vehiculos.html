@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ParkOne - Parametrización de Tarifas</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <header>
+        <div class="logo">
+            <span>P1</span> ParkOne
+        </div>
+        <nav>
+            <ul>
+                <li><a href="index.html">Dashboard</a></li>
+                <li><a href="control.html">Control Parqueadero</a></li>
+                <li><a href="vehiculos.html" class="active">Tarifas</a></li>
+                <li><a href="usuarios.html">Usuarios</a></li>
+            </ul>
+        </nav>
+        <div class="user-info">
+            <span id="lblUsuarioActual">Usuario</span>
+            <button onclick="Api.cerrarSesion()">Salir</button>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="actions-bar">
+            <div>
+                <h2>Configuración de Tarifas por Vehículo</h2>
+                <p style="color: var(--text-muted); font-size: 0.9rem;">Valores por hora, día y mes para el cálculo automatizado</p>
+            </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 2rem;">
+            <h3>Catálogo de Tarifas Vigentes</h3>
+            <div style="overflow-x: auto; margin-top: 1rem;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Tipo de Vehículo</th>
+                            <th>Valor Hora (COP)</th>
+                            <th>Valor Día (COP)</th>
+                            <th>Valor Mensualidad (COP)</th>
+                            <th>Descripción</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaTarifas">
+                        <tr><td colspan="6" style="text-align: center;">Cargando catálogo...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Calculadora de Tarifas Rapida -->
+        <div class="card" style="max-width: 500px;">
+            <h3>Simulador Rápido de Liquidación</h3>
+            <div style="margin-top: 1rem;">
+                <div class="form-group">
+                    <label for="simTipo">Tipo de Vehículo</label>
+                    <select id="simTipo">
+                        <option value="carro">Automóvil</option>
+                        <option value="moto">Motocicleta</option>
+                        <option value="camioneta">Camioneta</option>
+                        <option value="bicicleta">Bicicleta</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="simMinutos">Minutos de Permanencia</label>
+                    <input type="number" id="simMinutos" value="75" min="1">
+                </div>
+                <button class="btn" onclick="simularCalculo()">Calcular Cobro</button>
+
+                <div id="resSimulacion" style="margin-top: 1rem; padding: 10px; background: rgba(57,169,0,0.1); border-left: 3px solid var(--secondary-color); display: none;">
+                    <!-- Resultado -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Editar Tarifa -->
+    <div id="modalTarifa" class="modal-overlay">
+        <div class="modal-content">
+            <h3 style="color: var(--secondary-color); margin-bottom: 15px;">Modificar Tarifa</h3>
+            <form id="formEditarTarifa">
+                <input type="hidden" id="editTipo">
+                <div class="form-group">
+                    <label>Tipo de Vehículo</label>
+                    <input type="text" id="editTipoNombre" disabled style="opacity: 0.7;">
+                </div>
+                <div class="form-group">
+                    <label for="editValorHora">Valor por Hora (COP) *</label>
+                    <input type="number" id="editValorHora" required min="100" step="100">
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 1.5rem;">
+                    <button type="submit" class="btn">Guardar Cambios</button>
+                    <button type="button" class="btn btn-danger" onclick="cerrarModalTarifa()">Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <footer>
+        <p>ParkOne &copy; 2026 - SENA Regional Cauca | Brandon Yair Galvis Diaz</p>
+    </footer>
+
+    <script src="js/api.js"></script>
+    <script>
+        verificarAutenticacion();
+
+        let tarifasActuales = [];
+
+        async function cargarTarifas() {
+            const resp = await Api.listarTarifas();
+            const tbody = document.getElementById('tablaTarifas');
+            tbody.innerHTML = '';
+
+            tarifasActuales = (resp.ok && resp.data.tarifas) ? resp.data.tarifas : [];
+
+            tarifasActuales.forEach(t => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td style="text-transform: capitalize; font-weight: bold;">${t.tipoVehiculo}</td>
+                    <td><strong style="color: var(--secondary-color);">$ ${t.valorHora.toLocaleString('es-CO')}</strong></td>
+                    <td>$ ${(t.valorDia || 0).toLocaleString('es-CO')}</td>
+                    <td>$ ${(t.valorMes || 0).toLocaleString('es-CO')}</td>
+                    <td style="color: var(--text-muted);">${t.descripcion || '-'}</td>
+                    <td>
+                        <button class="btn btn-sm btn-secondary" onclick="abrirEditar('${t.tipoVehiculo}', ${t.valorHora})">Editar</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function abrirEditar(tipo, valorHora) {
+            document.getElementById('editTipo').value = tipo;
+            document.getElementById('editTipoNombre').value = tipo.toUpperCase();
+            document.getElementById('editValorHora').value = valorHora;
+            document.getElementById('modalTarifa').style.display = 'flex';
+        }
+
+        function cerrarModalTarifa() {
+            document.getElementById('modalTarifa').style.display = 'none';
+        }
+
+        document.getElementById('formEditarTarifa').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const tipo = document.getElementById('editTipo').value;
+            const nuevoValor = document.getElementById('editValorHora').value;
+
+            const resp = await Api.actualizarTarifa(tipo, nuevoValor);
+            if (resp.ok) {
+                alert('Tarifa actualizada correctamente');
+                cerrarModalTarifa();
+                cargarTarifas();
+            } else {
+                alert('No se pudo actualizar la tarifa');
+            }
+        });
+
+        function simularCalculo() {
+            const tipo = document.getElementById('simTipo').value;
+            const min = parseInt(document.getElementById('simMinutos').value, 10);
+            const tarifa = tarifasActuales.find(t => t.tipoVehiculo === tipo);
+            const vHora = tarifa ? tarifa.valorHora : 3500;
+
+            let total = 0;
+            let horas = 0;
+            let esCortesia = false;
+
+            if (min <= 10) {
+                total = 0;
+                esCortesia = true;
+            } else {
+                horas = Math.ceil(min / 60);
+                total = horas * vHora;
+            }
+
+            const box = document.getElementById('resSimulacion');
+            box.style.display = 'block';
+            box.innerHTML = `
+                <strong>Resultado de Liquidación:</strong><br>
+                Permanencia: <strong>${min} minutos</strong><br>
+                Horas liquidadas: <strong>${horas} hora(s)</strong><br>
+                Tarifa base: <strong>$ ${vHora.toLocaleString('es-CO')}</strong><br>
+                ${esCortesia ? '<span style="color:green; font-weight:bold;">¡Tiempo de cortesía aplicado!</span><br>' : ''}
+                Total a cobrar: <strong style="font-size:1.2rem; color:var(--secondary-color);">$ ${total.toLocaleString('es-CO')}</strong>
+            `;
+        }
+
+        cargarTarifas();
+    </script>
+</body>
+</html>
