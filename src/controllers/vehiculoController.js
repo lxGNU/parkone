@@ -2,6 +2,7 @@
 const mongoose = require('mongoose');
 const Vehiculo = require('../models/Vehiculo');
 const { calcularMinutos, calcularCobro } = require('../utils/calculadoraTarifas');
+const { obtenerMapaTarifas } = require('./tarifaController');
 
 const CAPACIDAD_MAXIMA = 50;
 
@@ -186,7 +187,8 @@ exports.liquidarSalida = async (req, res) => {
 
         const fechaSalida = new Date();
         const minutos = calcularMinutos(registro.fechaIngreso, fechaSalida);
-        const resultadoCobro = calcularCobro(registro.tipo, minutos);
+        const tarifasActuales = await obtenerMapaTarifas();
+        const resultadoCobro = calcularCobro(registro.tipo, minutos, tarifasActuales);
 
         registro.fechaSalida = fechaSalida;
         registro.minutosPermanencia = minutos;

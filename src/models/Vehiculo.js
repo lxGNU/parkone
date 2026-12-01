@@ -12,7 +12,8 @@ const VehiculoSchema = new mongoose.Schema(
         tipo: {
             type: String,
             required: true,
-            enum: ["carro", "moto", "camioneta", "bicicleta"],
+            lowercase: true,
+            trim: true,
             default: "carro"
         },
         propietario: {

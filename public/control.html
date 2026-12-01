@@ -257,6 +257,23 @@
             }, 500);
         }
 
+        // Cargar tarifas actuales en el select de tipo de vehiculo
+        async function cargarOpcionesTarifas() {
+            const resp = await Api.listarTarifas();
+            const select = document.getElementById('tipo');
+            if (resp.ok && resp.data.tarifas && resp.data.tarifas.length > 0) {
+                select.innerHTML = '';
+                resp.data.tarifas.forEach(t => {
+                    const opt = document.createElement('option');
+                    opt.value = t.tipoVehiculo;
+                    const nombre = t.tipoVehiculo.charAt(0).toUpperCase() + t.tipoVehiculo.slice(1);
+                    opt.textContent = `${nombre} ($${Number(t.valorHora).toLocaleString('es-CO')}/h)`;
+                    select.appendChild(opt);
+                });
+            }
+        }
+
+        cargarOpcionesTarifas();
         cargarVehiculos();
     </script>
 </body>

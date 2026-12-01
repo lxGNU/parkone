@@ -7,7 +7,8 @@ const TarifaSchema = new mongoose.Schema(
             type: String,
             required: true,
             unique: true,
-            enum: ["carro", "moto", "camioneta", "bicicleta"]
+            lowercase: true,
+            trim: true
         },
         valorHora: {
             type: Number,

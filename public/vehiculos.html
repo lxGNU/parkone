@@ -32,6 +32,9 @@
                 <h2>Configuración de Tarifas por Vehículo</h2>
                 <p style="color: var(--text-muted); font-size: 0.9rem;">Valores por hora, día y mes para el cálculo automatizado</p>
             </div>
+            <div>
+                <button class="btn" onclick="abrirNuevaTarifa()">+ Nueva Tarifa</button>
+            </div>
         </div>
 
         <div class="card" style="margin-bottom: 2rem;">
@@ -55,17 +58,14 @@
             </div>
         </div>
 
-        <!-- Calculadora de Tarifas Rapida -->
+        <!-- Calculadora de tarifas rapida -->
         <div class="card" style="max-width: 500px;">
             <h3>Simulador Rápido de Liquidación</h3>
             <div style="margin-top: 1rem;">
                 <div class="form-group">
                     <label for="simTipo">Tipo de Vehículo</label>
                     <select id="simTipo">
-                        <option value="carro">Automóvil</option>
-                        <option value="moto">Motocicleta</option>
-                        <option value="camioneta">Camioneta</option>
-                        <option value="bicicleta">Bicicleta</option>
+                        <option value="carro">Carro</option>
                     </select>
                 </div>
                 <div class="form-group">
@@ -75,13 +75,12 @@
                 <button class="btn" onclick="simularCalculo()">Calcular Cobro</button>
 
                 <div id="resSimulacion" style="margin-top: 1rem; padding: 10px; background: rgba(57,169,0,0.1); border-left: 3px solid var(--secondary-color); display: none;">
-                    <!-- Resultado -->
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Modal Editar Tarifa -->
+    <!-- Modal editar tarifa -->
     <div id="modalTarifa" class="modal-overlay">
         <div class="modal-content">
             <h3 style="color: var(--secondary-color); margin-bottom: 15px;">Modificar Tarifa</h3>
@@ -95,9 +94,54 @@
                     <label for="editValorHora">Valor por Hora (COP) *</label>
                     <input type="number" id="editValorHora" required min="100" step="100">
                 </div>
+                <div class="form-group">
+                    <label for="editValorDia">Valor por Día (COP)</label>
+                    <input type="number" id="editValorDia" min="0" step="500">
+                </div>
+                <div class="form-group">
+                    <label for="editValorMes">Valor Mensualidad (COP)</label>
+                    <input type="number" id="editValorMes" min="0" step="1000">
+                </div>
+                <div class="form-group">
+                    <label for="editDescripcion">Descripción</label>
+                    <input type="text" id="editDescripcion" placeholder="Ej: Automovil particular">
+                </div>
                 <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 1.5rem;">
                     <button type="submit" class="btn">Guardar Cambios</button>
                     <button type="button" class="btn btn-danger" onclick="cerrarModalTarifa()">Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal crear nueva tarifa -->
+    <div id="modalNuevaTarifa" class="modal-overlay">
+        <div class="modal-content">
+            <h3 style="color: var(--secondary-color); margin-bottom: 15px;">Agregar Nueva Tarifa</h3>
+            <form id="formNuevaTarifa">
+                <div class="form-group">
+                    <label for="newTipo">Tipo de Vehículo *</label>
+                    <input type="text" id="newTipo" required placeholder="Ej: buseta, furgon, cuatrimoto">
+                </div>
+                <div class="form-group">
+                    <label for="newValorHora">Valor por Hora (COP) *</label>
+                    <input type="number" id="newValorHora" required min="100" step="100" placeholder="Ej: 5000">
+                </div>
+                <div class="form-group">
+                    <label for="newValorDia">Valor por Día (COP)</label>
+                    <input type="number" id="newValorDia" min="0" step="500" placeholder="Ej: 35000">
+                </div>
+                <div class="form-group">
+                    <label for="newValorMes">Valor Mensualidad (COP)</label>
+                    <input type="number" id="newValorMes" min="0" step="1000" placeholder="Ej: 200000">
+                </div>
+                <div class="form-group">
+                    <label for="newDescripcion">Descripción</label>
+                    <input type="text" id="newDescripcion" placeholder="Detalle del tipo de vehiculo">
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 1.5rem;">
+                    <button type="submit" class="btn">Crear Tarifa</button>
+                    <button type="button" class="btn btn-danger" onclick="cerrarModalNueva()">Cancelar</button>
                 </div>
             </form>
         </div>
@@ -116,30 +160,44 @@
         async function cargarTarifas() {
             const resp = await Api.listarTarifas();
             const tbody = document.getElementById('tablaTarifas');
+            const selectSim = document.getElementById('simTipo');
             tbody.innerHTML = '';
 
             tarifasActuales = (resp.ok && resp.data.tarifas) ? resp.data.tarifas : [];
 
-            tarifasActuales.forEach(t => {
+            selectSim.innerHTML = '';
+            tarifasActuales.forEach((t, idx) => {
+                // fila de la tabla
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
                     <td style="text-transform: capitalize; font-weight: bold;">${t.tipoVehiculo}</td>
-                    <td><strong style="color: var(--secondary-color);">$ ${t.valorHora.toLocaleString('es-CO')}</strong></td>
-                    <td>$ ${(t.valorDia || 0).toLocaleString('es-CO')}</td>
-                    <td>$ ${(t.valorMes || 0).toLocaleString('es-CO')}</td>
+                    <td><strong style="color: var(--secondary-color);">$ ${Number(t.valorHora).toLocaleString('es-CO')}</strong></td>
+                    <td>$ ${Number(t.valorDia || 0).toLocaleString('es-CO')}</td>
+                    <td>$ ${Number(t.valorMes || 0).toLocaleString('es-CO')}</td>
                     <td style="color: var(--text-muted);">${t.descripcion || '-'}</td>
                     <td>
-                        <button class="btn btn-sm btn-secondary" onclick="abrirEditar('${t.tipoVehiculo}', ${t.valorHora})">Editar</button>
+                        <button class="btn btn-sm btn-secondary" onclick="abrirEditar(${idx})">Editar</button>
                     </td>
                 `;
                 tbody.appendChild(tr);
+
+                // opcion en el simulador
+                const opt = document.createElement('option');
+                opt.value = t.tipoVehiculo;
+                opt.textContent = t.tipoVehiculo.charAt(0).toUpperCase() + t.tipoVehiculo.slice(1);
+                selectSim.appendChild(opt);
             });
         }
 
-        function abrirEditar(tipo, valorHora) {
-            document.getElementById('editTipo').value = tipo;
-            document.getElementById('editTipoNombre').value = tipo.toUpperCase();
-            document.getElementById('editValorHora').value = valorHora;
+        function abrirEditar(indice) {
+            const t = tarifasActuales[indice];
+            if (!t) return;
+            document.getElementById('editTipo').value = t.tipoVehiculo;
+            document.getElementById('editTipoNombre').value = t.tipoVehiculo.toUpperCase();
+            document.getElementById('editValorHora').value = t.valorHora;
+            document.getElementById('editValorDia').value = t.valorDia || 0;
+            document.getElementById('editValorMes').value = t.valorMes || 0;
+            document.getElementById('editDescripcion').value = t.descripcion || '';
             document.getElementById('modalTarifa').style.display = 'flex';
         }
 
@@ -147,18 +205,54 @@
             document.getElementById('modalTarifa').style.display = 'none';
         }
 
+        function abrirNuevaTarifa() {
+            document.getElementById('formNuevaTarifa').reset();
+            document.getElementById('modalNuevaTarifa').style.display = 'flex';
+        }
+
+        function cerrarModalNueva() {
+            document.getElementById('modalNuevaTarifa').style.display = 'none';
+        }
+
+        // guardar cambios de tarifa existente
         document.getElementById('formEditarTarifa').addEventListener('submit', async (e) => {
             e.preventDefault();
-            const tipo = document.getElementById('editTipo').value;
-            const nuevoValor = document.getElementById('editValorHora').value;
+            const datos = {
+                tipoVehiculo: document.getElementById('editTipo').value,
+                valorHora: Number(document.getElementById('editValorHora').value),
+                valorDia: Number(document.getElementById('editValorDia').value || 0),
+                valorMes: Number(document.getElementById('editValorMes').value || 0),
+                descripcion: document.getElementById('editDescripcion').value.trim()
+            };
 
-            const resp = await Api.actualizarTarifa(tipo, nuevoValor);
+            const resp = await Api.actualizarTarifa(datos);
             if (resp.ok) {
                 alert('Tarifa actualizada correctamente');
                 cerrarModalTarifa();
                 cargarTarifas();
             } else {
-                alert('No se pudo actualizar la tarifa');
+                alert((resp.data && resp.data.mensaje) || 'No se pudo actualizar la tarifa');
+            }
+        });
+
+        // guardar tarifa nueva
+        document.getElementById('formNuevaTarifa').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const datos = {
+                tipoVehiculo: document.getElementById('newTipo').value.trim().toLowerCase(),
+                valorHora: Number(document.getElementById('newValorHora').value),
+                valorDia: Number(document.getElementById('newValorDia').value || 0),
+                valorMes: Number(document.getElementById('newValorMes').value || 0),
+                descripcion: document.getElementById('newDescripcion').value.trim()
+            };
+
+            const resp = await Api.crearTarifa(datos);
+            if (resp.ok && resp.data.ok) {
+                alert(resp.data.mensaje || 'Tarifa creada correctamente');
+                cerrarModalNueva();
+                cargarTarifas();
+            } else {
+                alert((resp.data && resp.data.mensaje) || 'No se pudo crear la tarifa');
             }
         });
 

@@ -91,10 +91,17 @@ const Api = {
         return this.request('/api/tarifas');
     },
 
-    async actualizarTarifa(tipoVehiculo, valorHora) {
+    async crearTarifa(datos) {
+        return this.request('/api/tarifas', {
+            method: 'POST',
+            body: JSON.stringify(datos)
+        });
+    },
+
+    async actualizarTarifa(datos) {
         return this.request('/api/tarifas', {
             method: 'PUT',
-            body: JSON.stringify({ tipoVehiculo, valorHora: Number(valorHora) })
+            body: JSON.stringify(datos)
         });
     }
 };
