@@ -62,6 +62,12 @@ const Api = {
         return this.request('/api/auth/usuarios');
     },
 
+    async eliminarUsuario(id) {
+        return this.request(`/api/auth/usuarios/${encodeURIComponent(id)}`, {
+            method: 'DELETE'
+        });
+    },
+
     // parqueadero
     async obtenerEstadisticas() {
         return this.request('/api/vehiculos/estadisticas');

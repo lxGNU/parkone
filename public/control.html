@@ -41,8 +41,13 @@
     <div class="container">
         <div class="actions-bar">
             <h2>Módulo de Entradas, Salidas y Cobro</h2>
-            <div class="search-box">
-                <input type="text" id="filtroPlaca" placeholder="Buscar por placa..." onkeyup="filtrarTabla()">
+            <div class="search-box" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                <select id="filtroEstado" onchange="cargarVehiculos()" style="padding: 8px 12px; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: #fff;">
+                    <option value="Dentro">En Patio (Dentro)</option>
+                    <option value="Liquidado">Historial (Liquidados)</option>
+                    <option value="">Todos los registros</option>
+                </select>
+                <input type="text" id="filtroPlaca" placeholder="Buscar por placa o conductor..." onkeyup="filtrarTabla()">
             </div>
         </div>
 
@@ -114,7 +119,7 @@
     <!-- Modal de Liquidacion y Factura / Ticket -->
     <div id="modalLiquidacion" class="modal-overlay">
         <div class="modal-content">
-            <h3 style="color: var(--secondary-color); margin-bottom: 10px;">Liquidación de Salida</h3>
+            <h3 id="tituloModalTicket" style="color: var(--secondary-color); margin-bottom: 10px;">Liquidación de Salida</h3>
             <div id="ticketImprimible" class="ticket-box">
                 <!-- Se llena dinamicamente -->
             </div>
@@ -136,32 +141,43 @@
         let listaActual = [];
 
         async function cargarVehiculos() {
-            const resp = await Api.listarVehiculos('Dentro');
+            const estadoFiltro = document.getElementById('filtroEstado') ? document.getElementById('filtroEstado').value : 'Dentro';
+            const resp = await Api.listarVehiculos(estadoFiltro);
             const tbody = document.getElementById('cuerpoTablaVehiculos');
             tbody.innerHTML = '';
 
             listaActual = (resp.ok && resp.data.vehiculos) ? resp.data.vehiculos : [];
 
             if (listaActual.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color: var(--text-muted);">No hay vehículos adentro actualmente.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color: var(--text-muted);">No hay vehículos registrados en esta vista.</td></tr>';
                 return;
             }
 
-            listaActual.forEach(v => {
+            listaActual.forEach((v, idx) => {
                 const tr = document.createElement('tr');
                 const fechaStr = new Date(v.fechaIngreso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                const esDentro = v.estado === 'Dentro';
+                const accionesHtml = esDentro
+                    ? `<div style="display:flex; gap:6px; flex-wrap:wrap;">
+                           <button class="btn btn-sm btn-secondary" onclick="reimprimirEntrada(${idx})">Ticket</button>
+                           <button class="btn btn-sm btn-danger" onclick="liquidar('${v.placa}')">Cobrar y Salir</button>
+                       </div>`
+                    : `<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                           <span class="badge badge-success">$${Number(v.valorPagado || 0).toLocaleString('es-CO')}</span>
+                           <button class="btn btn-sm btn-secondary" onclick="reimprimirRecibo(${idx})">Recibo</button>
+                       </div>`;
+
                 tr.innerHTML = `
                     <td><strong>${v.numeroTicket}</strong></td>
-                    <td><span class="badge badge-warning">${v.placa}</span></td>
+                    <td><span class="badge ${esDentro ? 'badge-warning' : 'badge-success'}">${v.placa}</span></td>
                     <td style="text-transform: capitalize;">${v.tipo}</td>
                     <td>${fechaStr}</td>
-                    <td>${v.observaciones || 'Sin novedad'}</td>
-                    <td>
-                        <button class="btn btn-sm btn-danger" onclick="liquidar('${v.placa}')">Cobrar y Salir</button>
-                    </td>
+                    <td>${v.propietario && v.propietario !== 'Particular' ? v.propietario + ' - ' : ''}${v.observaciones || 'Sin novedad'}</td>
+                    <td>${accionesHtml}</td>
                 `;
                 tbody.appendChild(tr);
             });
+            filtrarTabla();
         }
 
         // Formulario Ingreso
@@ -176,9 +192,13 @@
             const resp = await Api.registrarIngreso({ placa, tipo, propietario, telefono, observaciones });
 
             if (resp.ok && resp.data.ok) {
-                alert(resp.data.mensaje);
                 document.getElementById('formIngreso').reset();
                 cargarVehiculos();
+                if (resp.data.vehiculo) {
+                    mostrarTicketEntrada(resp.data.vehiculo);
+                } else {
+                    alert(resp.data.mensaje);
+                }
             } else {
                 alert((resp.data && resp.data.mensaje) || 'Error al registrar el ingreso.');
             }
@@ -198,7 +218,59 @@
             }
         }
 
+        function mostrarTicketEntrada(v) {
+            document.getElementById('tituloModalTicket').textContent = 'Ticket de Ingreso';
+            const box = document.getElementById('ticketImprimible');
+            const fechaIn = new Date(v.fechaIngreso).toLocaleString();
+
+            box.innerHTML = `
+                <div style="text-align: center; border-bottom: 1px dashed #444; padding-bottom: 8px; margin-bottom: 8px;">
+                    <h3 style="margin:0;">PARKONE PARQUEADERO</h3>
+                    <small>NIT: 900.123.456-7 - Popayán, Cauca</small><br>
+                    <strong>TICKET DE INGRESO: ${v.numeroTicket}</strong>
+                </div>
+                <div>
+                    <strong>PLACA:</strong> ${v.placa}<br>
+                    <strong>TIPO:</strong> ${(v.tipo || '').toUpperCase()}<br>
+                    <strong>CONDUCTOR:</strong> ${v.propietario || 'Particular'}<br>
+                    <strong>INGRESO:</strong> ${fechaIn}<br>
+                    <strong>OBSERVACIONES:</strong> ${v.observaciones || 'Sin novedades'}<br>
+                </div>
+                <div style="text-align: center; margin-top: 10px; font-size: 0.8rem;">
+                    Conserve este ticket para reclamar su vehículo.<br>
+                    Software Desarrollado por Aprendiz SENA ADSO
+                </div>
+            `;
+
+            document.getElementById('modalLiquidacion').style.display = 'flex';
+        }
+
+        function reimprimirEntrada(idx) {
+            const v = listaActual[idx];
+            if (v) mostrarTicketEntrada(v);
+        }
+
+        function reimprimirRecibo(idx) {
+            const v = listaActual[idx];
+            if (!v) return;
+            const minutos = v.minutosPermanencia || 0;
+            const horas = minutos <= 10 ? 0 : Math.ceil(minutos / 60);
+            mostrarTicket({
+                ticket: v.numeroTicket,
+                placa: v.placa,
+                tipo: v.tipo,
+                fechaIngreso: v.fechaIngreso,
+                fechaSalida: v.fechaSalida || new Date(),
+                minutos,
+                horasCobradas: horas,
+                tarifaHora: horas > 0 ? Math.round((v.valorPagado || 0) / horas) : 0,
+                valorTotal: v.valorPagado || 0,
+                cortesia: minutos <= 10
+            });
+        }
+
         function mostrarTicket(liq) {
+            document.getElementById('tituloModalTicket').textContent = 'Liquidación de Salida';
             const box = document.getElementById('ticketImprimible');
             const fechaIn = new Date(liq.fechaIngreso).toLocaleString();
             const fechaOut = new Date(liq.fechaSalida).toLocaleString();

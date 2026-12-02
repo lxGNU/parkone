@@ -222,3 +222,41 @@ exports.listarUsuarios = async (req, res) => {
         return res.status(500).json({ ok: false, mensaje: err.message });
     }
 };
+
+// eliminar un usuario por id
+exports.eliminarUsuario = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        if (!id) {
+            return res.status(400).json({ ok: false, mensaje: "Debe indicar el ID del usuario" });
+        }
+
+        if (req.usuario && String(req.usuario.id) === String(id)) {
+            return res.status(400).json({ ok: false, mensaje: "No puedes eliminar tu propio usuario en sesion" });
+        }
+
+        let eliminado = false;
+
+        if (isDbActive()) {
+            try {
+                const resBD = await User.findByIdAndDelete(id);
+                if (resBD) eliminado = true;
+            } catch (e) {}
+        }
+
+        const antes = usuariosEnMemoria.length;
+        usuariosEnMemoria = usuariosEnMemoria.filter(u => String(u.id) !== String(id));
+        if (usuariosEnMemoria.length < antes) {
+            eliminado = true;
+        }
+
+        if (!eliminado) {
+            return res.status(404).json({ ok: false, mensaje: "Usuario no encontrado" });
+        }
+
+        return res.json({ ok: true, mensaje: "Usuario eliminado correctamente" });
+    } catch (err) {
+        return res.status(500).json({ ok: false, mensaje: err.message });
+    }
+};

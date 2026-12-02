@@ -87,7 +87,12 @@
 
             <!-- Tabla de Usuarios Registrados -->
             <div class="card">
-                <h3>Colaboradores en el Sistema</h3>
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                    <h3>Colaboradores en el Sistema</h3>
+                    <div class="search-box">
+                        <input type="text" id="filtroUsuario" placeholder="Buscar por nombre, usuario o cédula..." onkeyup="filtrarUsuarios()">
+                    </div>
+                </div>
                 <div style="overflow-x: auto; margin-top: 1rem;">
                     <table>
                         <thead>
@@ -97,10 +102,11 @@
                                 <th>Usuario</th>
                                 <th>Rol</th>
                                 <th>Estado</th>
+                                <th>Acción</th>
                             </tr>
                         </thead>
                         <tbody id="tablaUsuarios">
-                            <tr><td colspan="5" style="text-align: center;">Cargando usuarios...</td></tr>
+                            <tr><td colspan="6" style="text-align: center;">Cargando usuarios...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -122,15 +128,19 @@
             tbody.innerHTML = '';
 
             const lista = (resp.ok && resp.data.usuarios) ? resp.data.usuarios : [];
+            const actual = Api.getUsuario();
 
             if (lista.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">No hay usuarios cargados.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">No hay usuarios cargados.</td></tr>';
                 return;
             }
 
             lista.forEach(u => {
                 const tr = document.createElement('tr');
                 const esAdmin = u.rol === 'Administrador';
+                const uid = u._id || u.id;
+                const esMismoUsuario = actual && (actual.nomuser === u.nomuser);
+
                 tr.innerHTML = `
                     <td>${u.documento || 'S/D'}</td>
                     <td><strong>${u.nombreCompleto || u.nomuser}</strong></td>
@@ -139,9 +149,37 @@
                         <span class="badge ${esAdmin ? 'badge-danger' : 'badge-warning'}">${u.rol || 'Operador'}</span>
                     </td>
                     <td><span class="badge badge-success">${u.estado || 'Activo'}</span></td>
+                    <td>
+                        ${esMismoUsuario
+                            ? '<small style="color: var(--text-muted);">En sesión</small>'
+                            : `<button class="btn btn-sm btn-danger" onclick="eliminarUsuario('${uid}', '${u.nomuser}')">Eliminar</button>`}
+                    </td>
                 `;
                 tbody.appendChild(tr);
             });
+            filtrarUsuarios();
+        }
+
+        function filtrarUsuarios() {
+            const input = document.getElementById('filtroUsuario');
+            if (!input) return;
+            const query = input.value.toUpperCase();
+            const filas = document.querySelectorAll('#tablaUsuarios tr');
+            filas.forEach(f => {
+                f.style.display = f.textContent.toUpperCase().includes(query) ? '' : 'none';
+            });
+        }
+
+        async function eliminarUsuario(id, nomuser) {
+            if (!confirm(`¿Está seguro de eliminar al usuario "${nomuser}"?`)) return;
+
+            const resp = await Api.eliminarUsuario(id);
+            if (resp.ok && resp.data.ok) {
+                alert(resp.data.mensaje || 'Usuario eliminado correctamente');
+                cargarUsuarios();
+            } else {
+                alert((resp.data && resp.data.mensaje) || 'No se pudo eliminar el usuario (solo Administradores).');
+            }
         }
 
         document.getElementById('formUsuario').addEventListener('submit', async (e) => {

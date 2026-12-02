@@ -69,13 +69,15 @@
                             <th>Ticket</th>
                             <th>Placa</th>
                             <th>Tipo</th>
+                            <th>Conductor</th>
+                            <th>Observaciones</th>
                             <th>Hora Ingreso</th>
                             <th>Tiempo Actual</th>
                             <th>Acciones</th>
                         </tr>
                     </thead>
                     <tbody id="tablaVehiculosDentro">
-                        <tr><td colspan="6" style="text-align: center; color: var(--text-muted);">Cargando registros...</td></tr>
+                        <tr><td colspan="8" style="text-align: center; color: var(--text-muted);">Cargando registros...</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -112,7 +114,7 @@
             const lista = (respV.ok && respV.data.vehiculos) ? respV.data.vehiculos : [];
 
             if (lista.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color: var(--text-muted);">No hay vehículos registrados dentro en este momento.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color: var(--text-muted);">No hay vehículos registrados dentro en este momento.</td></tr>';
                 return;
             }
 
@@ -127,6 +129,8 @@
                     <td><strong>${v.numeroTicket || 'TK-000'}</strong></td>
                     <td><span class="badge badge-warning">${v.placa}</span></td>
                     <td style="text-transform: capitalize;">${v.tipo}</td>
+                    <td>${v.propietario || 'Particular'}</td>
+                    <td>${v.observaciones || 'Sin novedad'}</td>
                     <td>${ingreso.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
                     <td>${tiempoStr}</td>
                     <td>
